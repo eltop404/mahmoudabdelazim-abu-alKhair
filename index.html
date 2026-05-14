@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Compression - Huffman Encoder & Decoder</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--blue-50:#eff6ff;--blue-100:#dbeafe;--blue-200:#bfdbfe;--blue-300:#93c5fd;
+--blue-400:#60a5fa;--blue-500:#3b82f6;--blue-600:#2563eb;--blue-700:#1d4ed8;
+--green-50:#f0fdf4;--green-100:#dcfce7;--green-200:#bbf7d0;--green-300:#86efac;
+--green-400:#4ade80;--green-500:#22c55e;--green-600:#16a34a;--green-700:#15803d;
+--gray-50:#f8fafc;--gray-100:#f1f5f9;--gray-200:#e2e8f0;--gray-300:#cbd5e1;
+--gray-400:#94a3b8;--gray-500:#64748b;--gray-600:#475569;--gray-700:#334155;
+--gray-800:#1e293b;--gray-900:#0f172a;
+--radius:1rem;--radius-lg:1.25rem;--radius-xl:1.75rem;
+--shadow-sm:0 1px 2px rgba(0,0,0,.05);
+--shadow-md:0 4px 12px rgba(0,0,0,.08);
+--shadow-lg:0 12px 24px rgba(0,0,0,.1),0 4px 8px rgba(0,0,0,.04);
+--shadow-xl:0 24px 40px rgba(0,0,0,.12),0 8px 16px rgba(0,0,0,.06);
+--transition-fast:150ms cubic-bezier(.4,0,.2,1);
+--transition-smooth:300ms cubic-bezier(.4,0,.2,1);
+--transition-bounce:400ms cubic-bezier(.175,.885,.32,1.275);
+}
+html{scroll-behavior:smooth;font-size:16px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{
+font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+background:linear-gradient(160deg,#f8fafc 0%,#f0f9ff 30%,#f0fdf4 60%,#f8fafc 100%);
+color:var(--gray-800);min-height:100vh;line-height:1.6;
+overflow-x:hidden;
+}
+
+/* ===== ANIMATED BACKGROUND ===== */
+body::before{
+content:'';position:fixed;inset:0;z-index:-1;opacity:.4;
+background:
+  radial-gradient(1000px circle at 20% 20%,rgba(59,130,246,.12),transparent 50%),
+  radial-gradient(1000px circle at 80% 80%,rgba(34,197,94,.12),transparent 50%);
+animation:bgShift 20s ease-in-out infinite alternate;
+}
+@keyframes bgShift{0%{transform:translate(0,0)}100%{transform:translate(-3%,2%)}}
+
+/* ===== LOADER ===== */
+#pageLoader{
+position:fixed;inset:0;z-index:9999;
+background:linear-gradient(135deg,var(--blue-600),var(--green-600));
+display:flex;align-items:center;justify-content:center;
+transition:opacity .5s ease,visibility .5s ease;
+}
+#pageLoader.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.loader-spinner{
+width:48px;height:48px;border:3px solid rgba(255,255,255,.25);
+border-top-color:#fff;border-radius:50%;
+animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== TOAST ===== */
+#toastContainer{
+position:fixed;top:20px;right:20px;z-index:9998;
+display:flex;flex-direction:column;gap:10px;pointer-events:none;
+}
+.toast{
+pointer-events:auto;padding:12px 18px;border-radius:var(--radius);
+color:#fff;font-size:.85rem;font-weight:600;
+box-shadow:var(--shadow-lg);
+animation:toastIn .35s cubic-bezier(.175,.885,.32,1.275) forwards;
+backdrop-filter:blur(12px);
+display:flex;align-items:center;gap:8px;
+border:1px solid rgba(255,255,255,.2);
+}
+.toast.success{background:linear-gradient(135deg,rgba(34,197,94,.9),rgba(22,163,74,.9))}
+.toast.info{background:linear-gradient(135deg,rgba(59,130,246,.9),rgba(37,99,235,.9))}
+.toast.error{background:linear-gradient(135deg,rgba(239,68,68,.9),rgba(220,38,38,.9))}
+.toast.fadeOut{animation:toastOut .3s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px) scale(.95)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(40px) scale(.95)}}
+
+/* ===== HEADER ===== */
+.header{
+text-align:center;padding:4rem 1.5rem 2.5rem;
+position:relative;overflow:hidden;
+}
+.header::after{
+content:'';position:absolute;bottom:0;left:50%;
+width:60%;height:1px;
+background:linear-gradient(90deg,transparent,var(--blue-300),var(--green-300),transparent);
+transform:translateX(-50%);
+}
+.header-content{position:relative;z-index:1;max-width:800px;margin:0 auto}
+.badge{
+display:inline-flex;align-items:center;gap:6px;
+background:linear-gradient(135deg,var(--blue-100),var(--green-100));
+border:1px solid var(--blue-200);
+padding:6px 16px;border-radius:999px;
+font-size:.7rem;font-weight:700;color:var(--blue-700);
+margin-bottom:1.25rem;letter-spacing:.06em;text-transform:uppercase;
+transition:all var(--transition-smooth);
+cursor:default;
+}
+.badge:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(59,130,246,.15)}
+.badge svg{width:14px;height:14px;flex-shrink:0}
+.header h1{
+font-size:clamp(2.2rem,5.5vw,3.5rem);font-weight:800;
+background:linear-gradient(135deg,var(--blue-600),var(--green-600));
+-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+background-clip:text;margin-bottom:.6rem;letter-spacing:-.03em;
+line-height:1.1;
+}
+.header .subtitle{
+font-size:clamp(1.05rem,2.5vw,1.35rem);color:var(--gray-500);
+font-weight:500;margin-bottom:0;
+}
+
+/* ===== INFO SECTION ===== */
+.info-section{max-width:720px;margin:0 auto 2.5rem;padding:0 1.5rem}
+.info-card{
+background:rgba(255,255,255,.75);backdrop-filter:blur(16px);
+border:1px solid rgba(255,255,255,.9);
+border-radius:var(--radius-xl);padding:1.5rem 2rem;
+box-shadow:var(--shadow-md);margin-bottom:1rem;
+transition:all var(--transition-smooth);
+position:relative;overflow:hidden;
+}
+.info-card::before{
+content:'';position:absolute;top:0;left:0;right:0;height:2px;
+background:linear-gradient(90deg,var(--blue-400),var(--green-400));
+opacity:0;transition:opacity var(--transition-smooth);
+}
+.info-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.info-card:hover::before{opacity:1}
+.info-label{
+font-size:.65rem;font-weight:800;text-transform:uppercase;
+letter-spacing:.12em;color:var(--gray-400);margin-bottom:.75rem;
+}
+.supervisors{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.supervisor-tag{
+display:inline-flex;align-items:center;gap:6px;
+padding:8px 16px;border-radius:999px;
+font-size:.8rem;font-weight:600;
+background:linear-gradient(135deg,var(--blue-50),var(--green-50));
+border:1.5px solid var(--blue-100);color:var(--blue-700);
+transition:all var(--transition-fast);
+cursor:default;
+}
+.supervisor-tag:hover{
+transform:translateY(-1px) scale(1.02);
+border-color:var(--blue-300);
+box-shadow:0 4px 10px rgba(59,130,246,.12);
+}
+.supervisor-tag svg{width:15px;height:15px;color:var(--blue-500)}
+.student-card{
+background:linear-gradient(135deg,rgba(59,130,246,.04),rgba(34,197,94,.04));
+border:1.5px solid rgba(59,130,246,.12);
+}
+.student-name{
+font-size:clamp(1rem,2.5vw,1.25rem);
+font-weight:600;color:var(--gray-800);
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+text-align:center;letter-spacing:-.01em;
+}
+
+/* ===== MAIN GRID ===== */
+.main-grid{
+max-width:1100px;margin:0 auto;padding:0 1.5rem 2rem;
+display:grid;grid-template-columns:1fr;gap:1.75rem;
+}
+@media(min-width:768px){.main-grid{grid-template-columns:1fr 1fr}}
+
+/* ===== CARD ===== */
+.card{
+background:rgba(255,255,255,.85);backdrop-filter:blur(18px);
+border:1px solid rgba(255,255,255,.95);
+border-radius:var(--radius-xl);padding:1.75rem;
+box-shadow:var(--shadow-lg);
+transition:all var(--transition-smooth);
+position:relative;overflow:hidden;
+}
+.card:hover{
+transform:translateY(-4px);
+box-shadow:var(--shadow-xl);
+border-color:var(--blue-200);
+}
+.card::after{
+content:'';position:absolute;inset:0;border-radius:inherit;
+background:linear-gradient(135deg,rgba(59,130,246,.03),rgba(34,197,94,.03));
+opacity:0;transition:opacity var(--transition-smooth);pointer-events:none;
+}
+.card:hover::after{opacity:1}
+.card-header{
+display:flex;align-items:center;gap:14px;margin-bottom:1.5rem;
+position:relative;z-index:1;
+}
+.card-icon{
+width:42px;height:42px;border-radius:var(--radius);
+display:flex;align-items:center;justify-content:center;
+flex-shrink:0;transition:transform var(--transition-bounce);
+}
+.card:hover .card-icon{transform:scale(1.05) rotate(-2deg)}
+.card-icon.blue{background:linear-gradient(135deg,var(--blue-500),var(--blue-600));color:#fff;box-shadow:0 4px 12px rgba(59,130,246,.3)}
+.card-icon.green{background:linear-gradient(135deg,var(--green-500),var(--green-600));color:#fff;box-shadow:0 4px 12px rgba(34,197,94,.3)}
+.card-icon svg{width:20px;height:20px}
+.card-title{font-size:1.1rem;font-weight:700;color:var(--gray-800);letter-spacing:-.01em}
+.card-desc{font-size:.75rem;color:var(--gray-400);margin-top:2px}
+
+/* ===== INPUTS ===== */
+.input-group{margin-bottom:1.5rem}
+.input-label{
+display:block;font-size:.75rem;font-weight:600;
+color:var(--gray-500);margin-bottom:.5rem;letter-spacing:.02em;
+}
+textarea,.text-input{
+width:100%;padding:12px 14px;border:1.5px solid var(--gray-200);
+border-radius:var(--radius);font-family:inherit;font-size:.9rem;
+color:var(--gray-800);background:var(--gray-50);
+transition:all var(--transition-fast);outline:none;
+resize:vertical;
+}
+textarea::placeholder,.text-input::placeholder{color:var(--gray-400);transition:color var(--transition-fast)}
+textarea:hover,.text-input:hover{border-color:var(--gray-300);background:#fff}
+textarea:focus,.text-input:focus{
+border-color:var(--blue-400);
+box-shadow:0 0 0 3px rgba(59,130,246,.15);
+background:#fff;
+}
+textarea:focus::placeholder,.text-input:focus::placeholder{color:transparent}
+.text-input.green-focus:focus{
+border-color:var(--green-400);
+box-shadow:0 0 0 3px rgba(34,197,94,.15);
+}
+textarea{min-height:100px}
+
+/* ===== BUTTONS ===== */
+.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:8px;
+padding:13px 20px;border:none;border-radius:var(--radius);
+font-family:inherit;font-size:.88rem;font-weight:600;
+cursor:pointer;transition:all var(--transition-fast);
+position:relative;overflow:hidden;user-select:none;
+}
+.btn::before{
+content:'';position:absolute;inset:0;
+background:linear-gradient(180deg,rgba(255,255,255,.2) 0%,transparent 60%);
+pointer-events:none;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn:focus-visible{outline:2px solid var(--blue-300);outline-offset:2px}
+.btn svg{width:18px;height:18px;flex-shrink:0;transition:transform var(--transition-fast)}
+.btn:hover svg{transform:translateX(2px)}
+.btn-blue{
+background:linear-gradient(135deg,var(--blue-500),var(--blue-600));
+color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.3);
+}
+.btn-blue:hover{box-shadow:0 6px 20px rgba(59,130,246,.4)}
+.btn-green{
+background:linear-gradient(135deg,var(--green-500),var(--green-600));
+color:#fff;box-shadow:0 4px 14px rgba(34,197,94,.3);
+}
+.btn-green:hover{box-shadow:0 6px 20px rgba(34,197,94,.4)}
+.btn-block{width:100%}
+.btn.loading{pointer-events:none;opacity:.85}
+.btn.loading .btn-text{opacity:0;visibility:hidden}
+.btn.loading .btn-loader{display:flex;opacity:1}
+.btn-loader{
+display:none;position:absolute;opacity:0;
+width:18px;height:18px;
+border:2px solid rgba(255,255,255,.3);
+border-top-color:#fff;border-radius:50%;
+animation:spin .7s linear infinite;
+transition:opacity var(--transition-fast);
+}
+
+/* ===== OUTPUT AREA ===== */
+.output-area{
+margin-top:1.25rem;padding:1rem 1.25rem;
+background:var(--gray-50);border:1.5px solid var(--gray-200);
+border-radius:var(--radius);min-height:60px;
+position:relative;transition:all var(--transition-fast);
+}
+.output-area:hover{border-color:var(--gray-300)}
+.output-area.has-content{border-color:var(--blue-200);background:var(--blue-50)}
+.output-area.green{border-color:var(--green-200);background:var(--green-50)}
+.output-label{
+font-size:.65rem;font-weight:700;text-transform:uppercase;
+letter-spacing:.08em;color:var(--gray-400);margin-bottom:.5rem;
+}
+.output-text{
+font-family:'Courier New',Courier,monospace;
+font-size:.85rem;color:var(--gray-700);
+word-break:break-all;line-height:1.7;
+}
+.output-placeholder{
+color:var(--gray-400);font-style:italic;font-size:.85rem;
+}
+.copy-btn{
+position:absolute;top:8px;right:8px;
+padding:6px 10px;border:1px solid var(--gray-200);border-radius:8px;
+background:rgba(255,255,255,.85);color:var(--gray-500);
+cursor:pointer;font-size:.7rem;font-weight:600;
+transition:all var(--transition-fast);
+backdrop-filter:blur(6px);
+}
+.copy-btn:hover{
+background:#fff;color:var(--blue-600);border-color:var(--blue-300);
+box-shadow:var(--shadow-sm);transform:scale(1.05);
+}
+.copy-btn:active{transform:scale(.95)}
+
+/* ===== RATIO SECTION ===== */
+.ratio-section{
+max-width:1100px;margin:0 auto;padding:0 1.5rem 2rem;
+}
+.ratio-grid{
+display:grid;grid-template-columns:1fr;gap:1rem;
+}
+@media(min-width:600px){.ratio-grid{grid-template-columns:repeat(3,1fr)}}
+.ratio-card{
+background:rgba(255,255,255,.85);backdrop-filter:blur(16px);
+border:1px solid rgba(255,255,255,.95);
+border-radius:var(--radius-lg);padding:1.5rem;
+box-shadow:var(--shadow-md);text-align:center;
+transition:all var(--transition-smooth);
+position:relative;overflow:hidden;
+}
+.ratio-card:hover{
+transform:translateY(-3px);
+box-shadow:var(--shadow-lg);
+border-color:var(--blue-200);
+}
+.ratio-card::before{
+content:'';position:absolute;top:0;left:0;right:0;height:2px;
+background:linear-gradient(90deg,var(--blue-400),var(--green-400));
+opacity:0;transition:opacity var(--transition-fast);
+}
+.ratio-card:hover::before{opacity:1}
+.ratio-value{
+font-size:clamp(1.8rem,4vw,2.2rem);font-weight:800;
+margin-bottom:.25rem;letter-spacing:-.02em;
+transition:transform var(--transition-fast);
+}
+.ratio-card:hover .ratio-value{transform:scale(1.05)}
+.ratio-value.blue{color:var(--blue-600)}
+.ratio-value.green{color:var(--green-600)}
+.ratio-value.purple{color:#7c3aed}
+.ratio-label{font-size:.7rem;color:var(--gray-400);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.progress-bar{
+width:100%;height:5px;background:var(--gray-100);
+border-radius:999px;overflow:hidden;margin-top:.6rem;
+}
+.progress-fill{
+height:100%;border-radius:999px;
+transition:width .8s cubic-bezier(.4,0,.2,1);
+background:linear-gradient(90deg,var(--blue-500),var(--green-500));
+}
+
+/* ===== EXAMPLE SECTION ===== */
+.example-section{
+max-width:1100px;margin:0 auto;padding:0 1.5rem 2rem;
+}
+.example-card{
+background:rgba(255,255,255,.85);backdrop-filter:blur(18px);
+border:1px solid rgba(255,255,255,.95);
+border-radius:var(--radius-xl);padding:1.75rem;
+box-shadow:var(--shadow-lg);
+transition:all var(--transition-smooth);
+}
+.example-card:hover{box-shadow:var(--shadow-xl);transform:translateY(-2px)}
+.example-title{
+font-size:1.05rem;font-weight:700;color:var(--gray-800);
+margin-bottom:1.25rem;display:flex;align-items:center;gap:8px;
+letter-spacing:-.01em;
+}
+.example-title svg{width:18px;height:18px;color:var(--blue-500)}
+.example-grid{
+display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));
+gap:12px;
+}
+.example-item{
+background:linear-gradient(135deg,var(--blue-50),var(--green-50));
+border:1px solid var(--blue-100);
+border-radius:var(--radius);padding:1rem .8rem;
+text-align:center;
+transition:all var(--transition-smooth);
+position:relative;overflow:hidden;
+}
+.example-item::after{
+content:'';position:absolute;inset:0;
+background:linear-gradient(135deg,rgba(255,255,255,.3),transparent);
+opacity:0;transition:opacity var(--transition-fast);
+}
+.example-item:hover{
+transform:translateY(-3px) scale(1.02);
+border-color:var(--blue-300);
+box-shadow:0 8px 20px rgba(59,130,246,.12);
+}
+.example-item:hover::after{opacity:1}
+.example-char{
+font-size:2rem;font-weight:800;color:var(--blue-600);
+margin-bottom:.2rem;
+}
+.example-freq{
+font-size:.7rem;color:var(--gray-500);font-weight:600;
+margin-bottom:.5rem;
+}
+.example-code{
+font-family:'Courier New',Courier,monospace;
+font-size:.8rem;font-weight:700;color:var(--green-600);
+background:rgba(34,197,94,.08);padding:4px 8px;
+border-radius:6px;display:inline-block;
+transition:all var(--transition-fast);
+}
+.example-item:hover .example-code{
+background:rgba(34,197,94,.15);transform:scale(1.05);
+}
+
+/* ===== TREE VISUALIZATION ===== */
+.tree-section{
+max-width:1100px;margin:0 auto;padding:0 1.5rem 2rem;
+}
+.tree-card{
+background:rgba(255,255,255,.85);backdrop-filter:blur(18px);
+border:1px solid rgba(255,255,255,.95);
+border-radius:var(--radius-xl);padding:1.75rem;
+box-shadow:var(--shadow-lg);
+transition:all var(--transition-smooth);
+}
+.tree-card:hover{box-shadow:var(--shadow-xl)}
+.tree-title{
+font-size:1.05rem;font-weight:700;color:var(--gray-800);
+margin-bottom:1rem;display:flex;align-items:center;gap:8px;
+}
+.tree-title svg{width:18px;height:18px;color:var(--green-500)}
+.tree-container{
+overflow-x:auto;padding:1rem 0;
+border-radius:var(--radius);
+scrollbar-width:thin;
+scrollbar-color:var(--gray-300) transparent;
+}
+.tree-container::-webkit-scrollbar{height:5px}
+.tree-container::-webkit-scrollbar-track{background:transparent}
+.tree-container::-webkit-scrollbar-thumb{background:var(--gray-300);border-radius:999px}
+.tree-svg{min-width:100%;display:block}
+.tree-node{transition:all var(--transition-fast);cursor:pointer}
+.tree-node:hover{transform:scale(1.08)}
+.tree-node circle{transition:fill var(--transition-fast),stroke var(--transition-fast),filter var(--transition-fast)}
+.tree-node:hover circle{filter:drop-shadow(0 4px 8px rgba(0,0,0,.15))}
+
+/* ===== FOOTER ===== */
+.footer{
+text-align:center;padding:2.5rem 1.5rem;
+color:var(--gray-400);font-size:.8rem;
+border-top:1px solid var(--gray-200);
+margin-top:2rem;
+}
+.footer span{color:var(--blue-500);font-weight:600}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeUp{
+from{opacity:0;transform:translateY(20px)}
+to{opacity:1;transform:translateY(0)}
+}
+.animate-in{animation:fadeUp .5s cubic-bezier(.4,0,.2,1) both}
+.delay-1{animation-delay:.1s}
+.delay-2{animation-delay:.2s}
+.delay-3{animation-delay:.3s}
+.delay-4{animation-delay:.4s}
+
+/* ===== FOCUS VISIBLE ===== */
+:focus-visible{outline:2px solid var(--blue-400);outline-offset:2px}
+textarea:focus-visible,.text-input:focus-visible,.btn:focus-visible{outline:2px solid var(--blue-400);outline-offset:2px}
+input:focus-visible,.copy-btn:focus-visible{outline:2px solid var(--blue-400);outline-offset:2px}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:767px){
+.header{padding:2.5rem 1rem 2rem}
+.info-section{padding:0 1rem}
+.main-grid{padding:0 1rem 1.5rem;gap:1.25rem}
+.card{padding:1.25rem}
+.ratio-section,.example-section,.tree-section{padding:0 1rem}
+.example-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="pageLoader"><div class="loader-spinner"></div></div>
+
+<!-- TOAST -->
+<div id="toastContainer"></div>
+
+<!-- HEADER -->
+<header class="header">
+<div class="header-content">
+<div class="badge animate-in">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+Data Structures Project
+</div>
+<h1 class="animate-in delay-1">Data Compression</h1>
+<p class="subtitle animate-in delay-2">Huffman Encoder &amp; Decoder</p>
+</div>
+</header>
+
+<!-- SUPERVISORS & STUDENT -->
+<section class="info-section">
+<div class="info-card animate-in delay-2">
+<div class="info-label">👨‍🏫 Supervisors</div>
+<div class="supervisors">
+<div class="supervisor-tag">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+Dr. Omnia El-Barbray
+</div>
+<div class="supervisor-tag">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+Eng. Aya El-Hanafy
+</div>
+</div>
+</div>
+<div class="info-card student-card animate-in delay-3">
+<div class="info-label">👨‍💻 Student</div>
+<div class="student-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Mahmoud Abdel-Azim Abu Al-Khair</div>
+</div>
+</section>
+
+<!-- MAIN CARDS -->
+<section class="main-grid">
+<!-- COMPRESSION CARD -->
+<div class="card animate-in delay-2">
+<div class="card-header">
+<div class="card-icon blue">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.899A7 7 0 1115.71 8h1.79a4.5 4.5 0 012.5 8.242M12 12v9M16 16l-4-4-4 4"/></svg>
+</div>
+<div>
+<div class="card-title">Compression</div>
+<div class="card-desc">Encode text into binary using Huffman</div>
+</div>
+</div>
+<div class="input-group">
+<label class="input-label" for="inputText">Input Text</label>
+<textarea id="inputText" placeholder="Type or paste your text here..." rows="4">hello world</textarea>
+</div>
+<button class="btn btn-blue btn-block" id="compressBtn" onclick="compressText()">
+<span class="btn-text">Compress &amp; Build Tree</span>
+<div class="btn-loader"></div>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.899A7 7 0 1115.71 8h1.79a4.5 4.5 0 012.5 8.242"/></svg>
+</button>
+<div class="output-area" id="compressOutput">
+<div class="output-label">Binary Output</div>
+<div class="output-text" id="compressResult">
+<span class="output-placeholder">Compressed binary will appear here...</span>
+</div>
+<button class="copy-btn" onclick="copyToClipboard('compressResult')" style="display:none" id="copyCompress">📋 Copy</button>
+</div>
+</div>
+
+<!-- DECOMPRESSION CARD -->
+<div class="card animate-in delay-3">
+<div class="card-header">
+<div class="card-icon green">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+</div>
+<div>
+<div class="card-title">Decompression</div>
+<div class="card-desc">Decode binary back to original text</div>
+</div>
+</div>
+<div class="input-group">
+<label class="input-label" for="binaryInput">Binary Code</label>
+<textarea id="binaryInput" class="text-input" style="font-family:'Courier New',monospace;min-height:100px" placeholder="Paste binary code here..."></textarea>
+</div>
+<button class="btn btn-green btn-block" id="decompressBtn" onclick="decompressText()">
+<span class="btn-text">Decompress to Text</span>
+<div class="btn-loader"></div>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+</button>
+<div class="output-area green" id="decompressOutput">
+<div class="output-label">Decompressed Text</div>
+<div class="output-text" id="decompressResult">
+<span class="output-placeholder">Original text will appear here...</span>
+</div>
+<button class="copy-btn" onclick="copyToClipboard('decompressResult')" style="display:none" id="copyDecompress">📋 Copy</button>
+</div>
+</div>
+</section>
+
+<!-- RATIO SECTION -->
+<section class="ratio-section animate-in delay-3" id="ratioSection" style="display:none">
+<div class="ratio-grid">
+<div class="ratio-card">
+<div class="ratio-value blue" id="originalSize">0</div>
+<div class="ratio-label">Original Size (bits)</div>
+</div>
+<div class="ratio-card">
+<div class="ratio-value green" id="compressedSize">0</div>
+<div class="ratio-label">Compressed Size (bits)</div>
+</div>
+<div class="ratio-card">
+<div class="ratio-value purple" id="ratioValue">0%</div>
+<div class="ratio-label">Compression Ratio</div>
+<div class="progress-bar"><div class="progress-fill" id="ratioBar" style="width:0%"></div></div>
+</div>
+</div>
+</section>
+
+<!-- EXAMPLE SECTION -->
+<section class="example-section animate-in delay-4">
+<div class="example-card">
+<div class="example-title">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+Example: "hello"
+</div>
+<div class="example-grid" id="exampleGrid"></div>
+</div>
+</section>
+
+<!-- TREE VISUALIZATION -->
+<section class="tree-section animate-in delay-4" id="treeSection" style="display:none">
+<div class="tree-card">
+<div class="tree-title">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M7 17l5-6 5 6"/></svg>
+Huffman Tree
+</div>
+<div class="tree-container" id="treeContainer"></div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+<p>Built with ❤️ by <span>Mahmoud Abdel-Azim Abu Al-Khair</span></p>
+<p style="margin-top:4px">Data Compression — Huffman Encoder &amp; Decoder &copy; 2026</p>
+</footer>
+
+<script>
+// ===== TOAST =====
+function showToast(message,type='info'){
+const c=document.getElementById('toastContainer');
+const t=document.createElement('div');
+t.className='toast '+type;
+t.innerHTML=message;
+c.appendChild(t);
+setTimeout(()=>{t.classList.add('fadeOut');setTimeout(()=>t.remove(),350)},3000);
+}
+
+// ===== COPY =====
+function copyToClipboard(id){
+const el=document.getElementById(id);
+const text=el.innerText||el.textContent;
+if(!text||text.includes('will appear here')){
+showToast('⚠️ Nothing to copy!','error');return;
+}
+navigator.clipboard.writeText(text).then(()=>{
+showToast('✅ Copied to clipboard!','success');
+}).catch(()=>{
+const ta=document.createElement('textarea');
+ta.value=text;document.body.appendChild(ta);
+ta.select();document.execCommand('copy');
+document.body.removeChild(ta);
+showToast('✅ Copied!','success');
+});
+}
+
+// ===== HUFFMAN ALGORITHM =====
+class HuffmanNode{
+constructor(char,freq,left,right){
+this.char=char;this.freq=freq;this.left=left;this.right=right;
+}
+isLeaf(){return this.left===null&&this.right===null}
+}
+
+function buildFrequencyMap(text){
+const freq={};
+for(const ch of text){
+freq[ch]=(freq[ch]||0)+1;
+}
+return freq;
+}
+
+function buildHuffmanTree(freqMap){
+const entries=Object.entries(freqMap).map(([ch,f])=>new HuffmanNode(ch,f,null,null));
+if(entries.length===0)return null;
+if(entries.length===1){
+return new HuffmanNode(null,entries[0].freq,new HuffmanNode(entries[0].char,entries[0].freq,null,null),null);
+}
+const pq=[...entries].sort((a,b)=>a.freq-b.freq);
+while(pq.length>1){
+const a=pq.shift();
+const b=pq.shift();
+const parent=new HuffmanNode(null,a.freq+b.freq,a,b);
+let inserted=false;
+for(let i=0;i<pq.length;i++){
+if(pq[i].freq>=parent.freq){pq.splice(i,0,parent);inserted=true;break;}
+}
+if(!inserted)pq.push(parent);
+}
+return pq[0];
+}
+
+function generateCodes(root){
+const codes={};
+function traverse(node,path){
+if(!node)return;
+if(node.isLeaf()){
+codes[node.char]=path||'0';
+return;
+}
+traverse(node.left,path+'0');
+traverse(node.right,path+'1');
+}
+traverse(root,'');
+return codes;
+}
+
+function huffmanEncode(text,codes){
+let binary='';
+for(const ch of text){
+binary+=codes[ch]||'';
+}
+return binary;
+}
+
+function huffmanDecodeFull(binary,root){
+if(!root)return'';
+let result='';
+let node=root;
+for(let i=0;i<binary.length;i++){
+if(node.isLeaf()){
+result+=node.char;
+node=root;
+}
+if(binary[i]==='0')node=node.left||node;
+else node=node.right||node;
+}
+if(node.isLeaf()){
+result+=node.char;
+}
+return result;
+}
+
+// ===== GLOBALS =====
+let currentTree=null;
+let currentCodes={};
+let currentFreq={};
+
+// ===== COMPRESS =====
+function compressText(){
+const text=document.getElementById('inputText').value;
+if(!text.trim()){
+showToast('⚠️ Please enter some text!','error');return;
+}
+const btn=document.getElementById('compressBtn');
+btn.classList.add('loading');
+
+setTimeout(()=>{
+currentFreq=buildFrequencyMap(text);
+currentTree=buildHuffmanTree(currentFreq);
+currentCodes=generateCodes(currentTree);
+const binary=huffmanEncode(text,currentCodes);
+
+const resultEl=document.getElementById('compressResult');
+resultEl.textContent=binary;
+
+const outputArea=document.getElementById('compressOutput');
+outputArea.classList.add('has-content');
+document.getElementById('copyCompress').style.display='block';
+
+document.getElementById('binaryInput').value=binary;
+
+const originalBits=text.length*8;
+const compressedBits=binary.length;
+const ratio=originalBits>0?((compressedBits/originalBits)*100).toFixed(1):0;
+const saved=(100-ratio).toFixed(1);
+
+document.getElementById('ratioSection').style.display='block';
+document.getElementById('originalSize').textContent=originalBits;
+document.getElementById('compressedSize').textContent=compressedBits;
+document.getElementById('ratioValue').textContent=saved+'% saved';
+document.getElementById('ratioBar').style.width=saved+'%';
+
+drawTree(currentTree);
+document.getElementById('treeSection').style.display='block';
+
+btn.classList.remove('loading');
+showToast('✅ Text compressed successfully!','success');
+},300);
+}
+
+// ===== DECOMPRESS =====
+function decompressText(){
+const binary=document.getElementById('binaryInput').value.trim();
+if(!binary){
+showToast('⚠️ Please enter binary code!','error');return;
+}
+if(!/^[01]+$/.test(binary)){
+showToast('⚠️ Invalid binary! Only 0s and 1s allowed.','error');return;
+}
+const btn=document.getElementById('decompressBtn');
+btn.classList.add('loading');
+
+setTimeout(()=>{
+let tree=currentTree;
+let codes=currentCodes;
+
+if(!tree||Object.keys(codes).length===0){
+const inputText=document.getElementById('inputText').value;
+if(inputText){
+currentFreq=buildFrequencyMap(inputText);
+currentTree=buildHuffmanTree(currentFreq);
+currentCodes=generateCodes(currentTree);
+tree=currentTree;
+codes=currentCodes;
+}else{
+showToast('⚠️ Compress text first or re-enter it!','error');
+btn.classList.remove('loading');return;
+}
+}
+
+const decoded=huffmanDecodeFull(binary,tree);
+
+const resultEl=document.getElementById('decompressResult');
+resultEl.textContent=decoded;
+
+const outputArea=document.getElementById('decompressOutput');
+outputArea.classList.add('green');
+document.getElementById('copyDecompress').style.display='block';
+
+btn.classList.remove('loading');
+showToast('✅ Text decompressed successfully!','success');
+},300);
+}
+
+// ===== DRAW TREE =====
+function drawTree(root){
+const container=document.getElementById('treeContainer');
+if(!root)return;
+
+const nodes=[];
+const edges=[];
+let nodeId=0;
+
+function getDepth(node){
+if(!node)return 0;
+return 1+Math.max(getDepth(node.left),getDepth(node.right));
+}
+
+function assignPositions(node,depth,x,span){
+if(!node)return;
+const id=nodeId++;
+node._id=id;
+node._x=x;
+node._depth=depth;
+
+if(node.left){
+edges.push({from:node,to:node.left});
+assignPositions(node.left,depth+1,x-span/2,span/2);
+}
+if(node.right){
+edges.push({from:node,to:node.right});
+assignPositions(node.right,depth+1,x+span/2,span/2);
+}
+nodes.push(node);
+}
+
+const maxDepth=getDepth(root);
+assignPositions(root,0,0,Math.pow(2,maxDepth-1));
+
+const svgW=Math.max(800,nodes.length*80);
+const svgH=(maxDepth+1)*80+20;
+
+let svg='<svg class="tree-svg" viewBox="0 0 '+svgW+' '+svgH+'" xmlns="http://www.w3.org/2000/svg">';
+
+// Edges
+edges.forEach(e=>{
+const x1=e.from._x*60+svgW/2;
+const y1=e.from._depth*70+40;
+const x2=e.to._x*60+svgW/2;
+const y2=e.to._depth*70+40;
+svg+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>';
+});
+
+// Nodes
+nodes.forEach(n=>{
+const cx=n._x*60+svgW/2;
+const cy=n._depth*70+40;
+const r=22;
+const label=n.isLeaf()?(n.char===' '?'␣':n.char):String(n.freq);
+const fill=n.isLeaf()?'#dcfce7':'#dbeafe';
+const stroke=n.isLeaf()?'#22c55e':'#3b82f6';
+const textFill=n.isLeaf()?'#15803d':'#1d4ed8';
+
+svg+=`<g class="tree-node" transform="translate(${cx},${cy})" transform-origin="0 0">
+<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+<text y="1" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="700" fill="${textFill}" font-family="monospace">${label}</text>
+</g>`;
+});
+
+svg+='</svg>';
+container.innerHTML=svg;
+}
+
+// ===== EXAMPLE =====
+function buildExample(){
+const grid=document.getElementById('exampleGrid');
+const exampleText='hello';
+const freq=buildFrequencyMap(exampleText);
+const tree=buildHuffmanTree(freq);
+const codes=generateCodes(tree);
+
+let html='';
+for(const ch of Object.keys(freq).sort()){
+const code=codes[ch];
+const display=ch===' '?'␣':ch;
+html+='<div class="example-item">';
+html+='<div class="example-char">'+display+'</div>';
+html+='<div class="example-freq">Freq: '+freq[ch]+'</div>';
+html+='<div class="example-code">'+code+'</div>';
+html+='</div>';
+}
+grid.innerHTML=html;
+}
+
+// ===== INIT =====
+window.addEventListener('load',()=>{
+buildExample();
+setTimeout(()=>{
+document.getElementById('pageLoader').classList.add('hidden');
+},500);
+});
+</script>
+</body>
+</html>
